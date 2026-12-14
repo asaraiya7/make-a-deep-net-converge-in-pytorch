@@ -266,3 +266,20 @@ def apply_he_init(model : DeepNet):
                 nn.init.zeros_(module.bias)
     return model
 
+# Step 6 - compare_configs
+def compare_configs(loaders, configs, epochs=2, lr=0.1, seed=42):
+    torch.manual_seed(seed=seed)
+    config_runs = {}
+    for config_name, config in configs.items():
+        he_init = config.pop("he_init", False)
+        model = DeepNet(**config)
+        if he_init:
+            apply_he_init(model=model)
+        history = train_epochs(model=model, loaders=loaders, 
+                               epochs=epochs, optimizer=torch.optim.SGD(model.parameters(), 
+                               lr=lr)
+                               )
+        config_runs[config_name] = history["val_acc"][-1]
+
+    return config_runs
+
