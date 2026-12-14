@@ -99,3 +99,30 @@ def fashion_loaders(n_train=5000, n_val=1000, batch_size=64, seed=42) -> dict[st
         "n_features": n_feats
     }
 
+# Step 2 - DeepNet
+import torch.nn as nn
+import torch.nn.functional as F
+
+class DeepNet(nn.Module):
+    def __init__(self, n_features=784, n_hidden=100, n_layers=10, activation="sigmoid", batchnorm=False, dropout=0.0, n_classes=10):
+        super().__init__()
+        self.activ = nn.ReLU() if activation == "relu" else nn.Sigmoid()
+        layers = []
+        for i in range(0, n_layers):
+            lin = nn.Linear(n_features, n_hidden) if i == 0 else nn.Linear(n_hidden, n_hidden)
+            layers.append(lin)
+            if batchnorm:
+                layers.append(nn.BatchNorm1d(n_hidden))
+            layers.append(self.activ)
+            if dropout:
+                layers.append(nn.Dropout(p=dropout))
+
+        self.body = nn.Sequential(*layers)
+        self.head = nn.Linear(n_hidden, n_classes)
+
+    def forward(self, x):
+        x_feat = self.body(x)
+        x_out = self.head(x_feat)
+
+        return x_out
+
