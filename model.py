@@ -354,3 +354,31 @@ def compare_optimizers(loaders, names, epochs=2, lr=0.01, seed=42):
 
     return results
 
+# Step 10 - one_cycle
+def one_cycle(loaders, max_lr=0.1, epochs=2, seed=42):
+    # TODO: SGD+momentum with OneCycleLR stepped per batch; record lrs; return val_acc, lr_start, lr_peak, lr_end.
+    torch.manual_seed(seed=seed)
+
+    if loaders["train"].generator is not None:
+        loaders["train"].generator.manual_seed(seed)
+
+    model = DeepNet(activation="relu", batchnorm=True, n_layers=3)
+    model = apply_he_init(model=model)
+    optimizer = make_optimizer(model=model, name="momentum", lr=max_lr)
+    scheduler = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=max_lr, total_steps=epochs * len(loaders["train"]))
+    
+    lrs = [optimizer.param_groups[0]["lr"]]
+    original_step = scheduler.step
+    def wrapped_step():
+        original_step()
+        lrs.append(optimizer.param_groups[0]["lr"])
+    scheduler.step = wrapped_step
+
+    history = train_epochs(model, loaders, optimizer=optimizer, scheduler=scheduler, epochs=epochs)
+    return {
+        "val_acc": history["val_acc"][-1],
+        "lr_start": lrs[0],
+        "lr_peak": max(lrs),
+        "lr_end": lrs[-1]
+    }
+
