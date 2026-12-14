@@ -382,3 +382,26 @@ def one_cycle(loaders, max_lr=0.1, epochs=2, seed=42):
         "lr_end": lrs[-1]
     }
 
+# Step 11 - clipping_effect
+def clipping_effect(model, xb, yb, max_norm=1.0):
+    model.zero_grad()
+    criterion = nn
+    yb_logits = model(xb)
+    criterion = nn.CrossEntropyLoss()
+    loss = criterion(yb_logits, yb)
+
+    loss.backward()
+
+    # Compute pre-clipping norm 
+    grad_params = [p for p in model.parameters() if p.grad is not None]
+    pre_clip_norm = torch.nn.utils.clip_grad_norm_(grad_params, max_norm=max_norm)
+    post_clip_norm = torch.sqrt(
+        sum(torch.linalg.vector_norm(p.grad)**2 for p in grad_params)
+    ).item()
+
+    return {
+        "before" : pre_clip_norm.item(),
+        "after": post_clip_norm,
+        "clipped": pre_clip_norm.item() > max_norm
+    }
+
