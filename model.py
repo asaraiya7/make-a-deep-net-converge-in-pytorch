@@ -256,3 +256,13 @@ def gradient_norms(model: DeepNet, xb : torch.tensor, yb : torch.tensor):
 
     return l2_grad_norms
 
+# Step 5 - apply_he_init
+def apply_he_init(model : DeepNet):
+    # TODO: kaiming_normal_(weight, nonlinearity='relu') and zero bias for every nn.Linear; return model.
+    for module in model.modules():
+        if isinstance(module, nn.Linear):
+            nn.init.kaiming_normal_(module.weight, nonlinearity="relu")
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+    return model
+
