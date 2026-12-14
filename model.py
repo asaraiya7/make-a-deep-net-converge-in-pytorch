@@ -319,3 +319,21 @@ def dropout_effect(loaders, rate=0.5, epochs=3, seed=42):
 
     return results
 
+# Step 8 - make_optimizer
+import torch.optim as optim
+
+
+def make_optimizer(model : DeepNet, name : str, lr : float=0.01) -> optim.Optimizer:
+    if name == "sgd":
+        return optim.SGD(model.parameters(), lr=lr)
+    elif name == "momentum":
+        return optim.SGD(model.parameters(), momentum=0.9, lr=lr)
+    elif name == "nesterov":
+        return optim.SGD(model.parameters(), momentum=0.9, nesterov=True, lr=lr)
+    elif name == "adam":
+        return optim.Adam(model.parameters(), lr=lr)
+    elif name == "adamw":
+        return optim.AdamW(model.parameters(), weight_decay=0.01, lr=lr)
+    else:
+        raise ValueError(f"Optimizer {name} not supported")
+
