@@ -126,3 +126,111 @@ class DeepNet(nn.Module):
 
         return x_out
 
+# Step 3 - train_epochs
+from enum import Enum 
+from collections import defaultdict
+
+class ModelMode(Enum):
+    TRAIN=1
+    VALIDATION=2
+
+def _one_epoch(model : DeepNet, loader: DataLoader, mode : ModelMode, 
+               criterion : nn.Module, optimizer:torch.optim.Optimizer, 
+               scheduler=None, clip=None):
+
+    # Initialize vars for metric tracking in this epoch
+    total_loss = 0
+    total_correct_samples = 0 
+    total_samples = 0 
+    acc = 0
+
+    # Put in train mode
+    if mode == ModelMode.TRAIN:
+        model.train()
+    else:
+        model.eval()
+
+    for X, y in loader:
+        if mode == ModelMode.TRAIN:
+            # Zero out grads from prev. epoch 
+            optimizer.zero_grad()
+
+        # Ensure grads are only calculated for training mode 
+        with torch.set_grad_enabled(mode == ModelMode.TRAIN):
+            # Perform forward pass
+            y_logits = model(X)
+            # Calculate loss 
+            loss = criterion(y_logits, y)
+
+        if mode == ModelMode.TRAIN:
+            # Backprop
+            loss.backward()
+            # Grads need to be computed before you can clip
+            if clip is not None:
+                    nn.utils.clip_grad_norm_(model.parameters(), max_norm=clip)
+            # Update model params 
+            optimizer.step()
+            # Step scheduler if provided
+            if scheduler:
+                scheduler.step()
+        # Returns mean loss per batch (not total loss)
+        total_loss+= loss.item() * X.shape[0]
+        total_samples+= X.shape[0]
+
+        # Compute preds 
+        y_preds = torch.argmax(y_logits, dim=1)
+        # Find total correct samples
+        total_correct_samples+= (y_preds == y).sum().item()
+        
+    # Compute agg stats
+    loss_epoch= total_loss / total_samples
+    acc = total_correct_samples / total_samples
+
+    return (loss_epoch, acc)
+
+
+def train_epochs(model, loaders, optimizer, epochs=2, scheduler=None, clip=None):
+
+    train_loader = loaders['train']
+    val_loader = loaders['val']
+    criterion = nn.CrossEntropyLoss()
+
+    history = defaultdict(list)
+
+    train_losses = []
+    val_losses = []
+    train_accs = []
+    val_accs = []
+
+    for i in range(0, epochs):
+
+        # Train 1 epoch 
+        train_loss, train_acc = _one_epoch(model=model, 
+                                           loader=train_loader, 
+                                           mode=ModelMode.TRAIN,
+                                           criterion=criterion, 
+                                           optimizer=optimizer, 
+                                           scheduler=scheduler, 
+                                           clip=clip
+                                           )
+
+        # Validate
+        val_loss, val_acc = _one_epoch(model=model, 
+                                       loader=val_loader, 
+                                       mode=ModelMode.VALIDATION,
+                                       criterion=criterion, 
+                                       optimizer=None, 
+                                       scheduler=None, 
+                                       clip=None
+                                       )
+
+        train_losses.append(train_loss)
+        val_losses.append(val_loss)
+        train_accs.append(train_acc)
+        val_accs.append(val_acc)
+
+    return {
+        "train_loss" : train_losses,
+        "val_acc": val_accs,
+    }
+
