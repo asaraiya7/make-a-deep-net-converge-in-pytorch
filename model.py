@@ -234,3 +234,25 @@ def train_epochs(model, loaders, optimizer, epochs=2, scheduler=None, clip=None)
         "val_acc": val_accs,
     }
 
+# Step 4 - gradient_norms
+def gradient_norms(model: DeepNet, xb : torch.tensor, yb : torch.tensor):
+    # Zero existing grads
+    model.zero_grad()
+    # Perform forward pass 
+    yb_logits = model(xb)
+    # Compute loss 
+    criterion = nn.CrossEntropyLoss()
+    loss = criterion(yb_logits, yb)
+    # Backprop
+    loss.backward()
+
+    # Compute L2 grad norms 
+    l2_grad_norms = []
+    # Get L2 norms of grads 
+    for module in model.body:
+        if isinstance(module, nn.Linear):
+            assert module.weight.requires_grad == True, "Required grad is False, can't compute grad norm"
+            l2_grad_norms.append(torch.linalg.norm(module.weight.grad, ord=2).item())
+
+    return l2_grad_norms
+
