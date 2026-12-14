@@ -283,3 +283,39 @@ def compare_configs(loaders, configs, epochs=2, lr=0.1, seed=42):
 
     return config_runs
 
+# Step 7 - dropout_effect
+def dropout_effect(loaders, rate=0.5, epochs=3, seed=42):
+    model_name_to_dropout_rate_dict : dict[str, float] = {
+        "no_dropout" : 0.0,
+        "dropout" : rate,
+    }
+
+    results = {}
+    for model_name, dropout_rate in model_name_to_dropout_rate_dict.items():
+        torch.manual_seed(seed=seed)
+
+        if loaders["train"].generator is not None:
+            loaders["train"].generator.manual_seed(seed)
+
+        model = DeepNet(activation="relu", batchnorm=True, 
+                        dropout=dropout_rate, 
+                        n_layers=3)
+        model = apply_he_init(model=model)
+        history = train_epochs(model, loaders, optimizer=torch.optim.SGD(model.parameters(), lr=0.1), epochs=epochs)
+
+        # Train dataloader but model is in eval mode
+        _, train_acc = _one_epoch(
+            model=model,
+            loader=loaders["train"],
+            mode=ModelMode.VALIDATION,
+            criterion=nn.CrossEntropyLoss(),
+            optimizer=None
+        )
+
+        results[model_name] = {
+            "train_acc" : train_acc,
+            "val_acc" : history["val_acc"][-1],
+        }
+
+    return results
+
