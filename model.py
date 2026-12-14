@@ -337,3 +337,20 @@ def make_optimizer(model : DeepNet, name : str, lr : float=0.01) -> optim.Optimi
     else:
         raise ValueError(f"Optimizer {name} not supported")
 
+# Step 9 - compare_optimizers
+def compare_optimizers(loaders, names, epochs=2, lr=0.01, seed=42):
+    results = {}
+    for name in names:
+        torch.manual_seed(seed=seed)
+
+        if loaders["train"].generator is not None:
+            loaders["train"].generator.manual_seed(seed)
+
+        model = DeepNet(activation="relu", batchnorm=True, n_layers=3)
+        model = apply_he_init(model=model)
+        history = train_epochs(model, loaders, optimizer=make_optimizer(model=model, name=name, lr=lr), epochs=epochs)
+
+        results[name] = history['val_acc'][-1]
+
+    return results
+
