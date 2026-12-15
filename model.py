@@ -405,3 +405,46 @@ def clipping_effect(model, xb, yb, max_norm=1.0):
         "clipped": pre_clip_norm.item() > max_norm
     }
 
+# Step 12 - split_by_class
+import torch
+from torch.utils.data import TensorDataset, DataLoader
+
+
+def split_by_class(loaders, held_out=(5, 7), batch_size=64, seed=42):
+    held_out = sorted(set(held_out))
+
+    # Define classes for each task
+    classes_A = [c for c in range(10) if c not in held_out]
+    classes_B = held_out
+
+    tasks = {}
+
+    for task, classes in [("A", classes_A), ("B", classes_B)]:
+        tasks[task] = {"n_classes": len(classes)}
+
+        for split in ["train", "val"]:
+            X, y = loaders[split].dataset.tensors
+
+            # Select samples belonging to this task
+            mask = torch.isin(y, y.new_tensor(classes))
+            X_task = X[mask]
+            y_task = y[mask]
+
+            # Re-index labels to consecutive integers starting at 0
+            y_new = torch.empty_like(y_task, dtype=torch.long)
+
+            for new_label, old_label in enumerate(classes):
+                y_new[y_task == old_label] = new_label
+
+            dataset = TensorDataset(X_task, y_new)
+
+            # Create reproducible data loaders
+            tasks[task][split] = DataLoader(
+                dataset,
+                batch_size=batch_size,
+                shuffle=(split == "train"),
+                generator=torch.Generator().manual_seed(seed)
+            )
+
+    return tasks
+
