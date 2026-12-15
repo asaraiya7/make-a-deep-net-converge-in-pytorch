@@ -466,3 +466,74 @@ def transfer_head(pretrained : DeepNet, n_classes : int, freeze_body : bool=True
 def trainable_parameters(model : DeepNet) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
+# Step 14 - transfer_experiment
+import torch
+
+
+def transfer_experiment(tasks, epochs=2, seed=42):
+    results = {}
+
+    task_A = tasks["A"]
+    task_B = tasks["B"]
+
+    # 1. Pretrain on task A
+    torch.manual_seed(seed)
+
+    pretrained = apply_he_init(
+        DeepNet(
+            n_layers=3,
+            activation="relu",
+            batchnorm=True,
+            n_classes=task_A["n_classes"]
+        )
+    )
+
+    optimizer = make_optimizer(pretrained, "momentum", lr=0.05)
+    train_epochs(pretrained, task_A, optimizer, epochs=epochs)
+
+    # 2. Train from scratch on task B
+    torch.manual_seed(seed)
+
+    scratch = apply_he_init(
+        DeepNet(
+            n_layers=3,
+            activation="relu",
+            batchnorm=True,
+            n_classes=task_B["n_classes"]
+        )
+    )
+
+    optimizer = make_optimizer(scratch, "momentum", lr=0.05)
+    history = train_epochs(scratch, task_B, optimizer, epochs=epochs)
+
+    results["scratch"] = float(history["val_acc"][-1])
+
+    # 3. Transfer learning with frozen body
+    torch.manual_seed(seed)
+
+    frozen = transfer_head(
+        pretrained,
+        n_classes=task_B["n_classes"],
+        freeze_body=True
+    )
+
+    optimizer = torch.optim.SGD(
+        filter(lambda p: p.requires_grad, frozen.parameters()),
+        lr=0.05,
+        momentum=0.9
+    )
+
+    history = train_epochs(frozen, task_B, optimizer, epochs=epochs)
+
+    results["frozen"] = float(history["val_acc"][-1])
+
+    # 4. Fine-tune the previously frozen model
+    frozen.body.requires_grad_(True)
+
+    optimizer = make_optimizer(frozen, "momentum", lr=0.005)
+    history = train_epochs(frozen, task_B, optimizer, epochs=epochs)
+
+    results["finetuned"] = float(history["val_acc"][-1])
+
+    return results
+
