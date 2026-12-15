@@ -448,3 +448,21 @@ def split_by_class(loaders, held_out=(5, 7), batch_size=64, seed=42):
 
     return tasks
 
+# Step 13 - transfer_head
+import torch
+import torch.nn as nn
+import copy 
+
+def transfer_head(pretrained : DeepNet, n_classes : int, freeze_body : bool=True) -> DeepNet:
+    # TODO: deepcopy, new head, optionally freeze body parameters; return the new model.
+    transf_model = copy.deepcopy(pretrained)
+    # Replace head with a fresh linear layer
+    transf_model.head = nn.Linear(transf_model.head.in_features, n_classes)
+    # Set params of the body of model to have requires grad = False (frozen)
+    if freeze_body: transf_model.body.requires_grad_(False)
+
+    return transf_model
+
+def trainable_parameters(model : DeepNet) -> int:
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
